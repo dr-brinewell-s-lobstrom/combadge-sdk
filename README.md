@@ -1,6 +1,6 @@
 # License
 
-This SDK is a component of TOS and subject to its licensing terms; see <LICENSE.md>. Personal, noncommercial use by your own hands is free. Developing it with AI requires certification; see the notice above.
+See <LICENSE.md>.  This SDK is essentially a component of TOS and subject to its licensing terms.
 
 # Combadge SDK
 
@@ -36,6 +36,10 @@ While AI was obviously used for generating code - EVERY prompt was human-written
 11. [Large-Vocabulary Dictation - captain's log and computer transcribe](#large-vocab)
 12. [Game Mode - the tap as a mouse click](#game-mode)
 13. [Naming a New Badge by Voice](#onboarding)
+
+## <a name="ai-assisted-quick-start"></a>-1.  AI Assisted Quick Start
+
+Point your AI at this repo and `make it so`.  Note that this approach is technically a 'permissible license violation' with remediation steps described within <LICENSE.md> (in short: If you scan this with AI, you have to admit you did so, to avoid being in violation of the license, since this was made for humans. :)
 
 ## <a name="quick-start"></a>0. Quick Start
 
