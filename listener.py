@@ -400,6 +400,21 @@ PREWARM_MAX_S    = 25   # max seconds to hold a prewarmed SCO awaiting the b'v'
 # the opening hail sounds half as loud as the conversation that follows.
 PUSH_VOLUME = float(os.environ.get("SDK_PUSH_VOLUME", "1.0"))
 
+# Milliseconds to wait, with the HFP profile back ON, before a pushed voice
+# plays -- but only when the link was torn down within this many ms
+# (2026-11-29).  Not a prime: it plays nothing.  0 disables.
+#
+# A push queued behind another sound -- the health line "Warning. One badge
+# has no adapter of its own..." right behind the greeting -- used to switch the
+# profile back on the instant the greeting's teardown switched it off, and play
+# into a link that could not carry audio yet: "Warning. One badge has" was never
+# heard.  The sink reappears at once, so ensure_hfp_profile() returns long
+# before the link carries sound, and PRIME_MS_COLD (1000 ms of silence, already
+# played here) did not save it; time with the profile on does.  2500 was
+# verified on a badge (TOS relay-linux, PAN): enough, not proven minimal.
+PUSH_SETTLE_MS = int(os.environ.get("SDK_PUSH_SETTLE_MS", "2500"))
+_profile_off_at = 0.0   # monotonic; stamped by force_sco_teardown()
+
 # ONE BADGE SPEAKS AT A TIME (Captain, 2026-09-27). After a restart every
 # badge on the host announced itself at once -- "Badge to transceiver,
 # online.", "Captain, online.", "Chief engineer, online." all over each other,
@@ -921,9 +936,26 @@ def force_sco_teardown():
     Phase 11: a held capture must not outlive the profile it runs on, so any
     hold is reaped first.
     """
+    global _profile_off_at
     _sco_hold.drop("teardown", teardown=False)
     subprocess.run(["pactl", "set-card-profile", CARD, "off"],
                    capture_output=True, timeout=5)
+    _profile_off_at = time.monotonic()   # for settle_after_teardown()
+
+
+def settle_after_teardown():
+    """Call right AFTER ensure_hfp_profile(), before a cold pushed playback.
+    If the profile went off within the last PUSH_SETTLE_MS, wait that long
+    with it back on, so the link can carry audio before anything plays.  A
+    push onto an idle badge (no recent teardown) does not wait.  See
+    PUSH_SETTLE_MS."""
+    if PUSH_SETTLE_MS <= 0 or not _profile_off_at:
+        return
+    since_ms = (time.monotonic() - _profile_off_at) * 1000
+    if since_ms < PUSH_SETTLE_MS:
+        print(f"[listener] settling {PUSH_SETTLE_MS}ms before playback: the link "
+              f"was torn down {since_ms:.0f}ms ago")
+        time.sleep(PUSH_SETTLE_MS / 1000.0)
 
 
 def ensure_hfp_profile():
@@ -1165,6 +1197,7 @@ def play_pushed_voice(path, volume=None):
         volume = PUSH_VOLUME
     with audio_lock, host_announce_turn():
         ensure_hfp_profile()
+        settle_after_teardown()
         play_wav_cold(path, volume=volume)
         force_sco_teardown()
 

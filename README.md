@@ -634,6 +634,8 @@ On the hot path (SCO already established, ffmpeg running), **do not use a silenc
 
 On a cold link, silence priming after `play_wav_cold()`'s WAV-header confirmation is still needed to wake the output side. `PRIME_MS_COLD = 1000` works reliably; values below ~500 ms can still clip on some adapters.
 
+**A link torn down a moment ago is a different case, and a prime does not fix it.** When one pushed sound is queued behind another (the health warning right behind the greeting), the second switches the profile back on the instant the first's teardown switched it off. The sink reappears at once, but the link cannot carry audio for a second or more, and the head of the sound is lost even behind the 1000 ms prime: *"Warning. One badge has"* was never heard. `play_pushed_voice()` therefore calls `settle_after_teardown()` after `ensure_hfp_profile()`: if the profile went off within `PUSH_SETTLE_MS` (2500, `SDK_PUSH_SETTLE_MS`), it waits that long with the profile on before playing. A push onto an idle badge does not wait.
+
 ```python
 import tempfile, wave, subprocess, os
 def play_silence(ms, sink):
