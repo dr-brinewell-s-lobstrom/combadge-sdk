@@ -138,6 +138,20 @@ PAGE_GAP = max(0.0, float(os.environ.get("SDK_PAGE_GAP", "5")))
 # a badge being un-trusted or an adapter being powered off from outside.
 SURVEY_INTERVAL = 30  # seconds
 
+# Bluetooth device names that mark a combadge, matched case-insensitively as
+# substrings of BlueZ's Name. FameTek ships more than one model: the TNG badge
+# reports "TNG COMBADGE", the touch-capacitive Section 31 badge "SECTION31"
+# (added 2026-11-29). Add a model's name here and the survey, claiming and
+# listener.py's input-device search all accept it; keep listener.py's
+# BADGE_NAMES identical to this one.
+BADGE_NAMES = ("TNG COMBADGE", "SECTION31")
+
+
+def is_badge_name(name):
+    """True if a BlueZ device Name belongs to a combadge (see BADGE_NAMES)."""
+    up = (name or "").upper()
+    return any(n in up for n in BADGE_NAMES)
+
 # How long to stand a badge down after it proves unusable. See quarantine().
 UNUSABLE_COOLDOWN = 60  # seconds
 _cooldown      = {}     # MAC (upper) -> timestamp until which it is skipped
@@ -382,7 +396,7 @@ def survey(tree):
         # Name first: a device with no Name is not a combadge we can recognise,
         # and asking for a missing property fails the whole call.
         props = bz_props(path, DEVICE_IF, "Name", "Paired", "Trusted")
-        if not props or "TNG COMBADGE" not in props[0].upper():
+        if not props or not is_badge_name(props[0]):
             continue
         if not props[1]:
             unpaired.add(mac)   # seen in a scan; claiming it is phase 2
@@ -826,7 +840,7 @@ def page_loop():
 #
 # Out of the box nobody pairs anything (Ruling 8): while an adapter has no
 # badge of its own and onboarding is enabled, it scans that
-# adapter for a TNG COMBADGE paired to NO adapter here, and pairs, trusts and
+# adapter for a combadge (BADGE_NAMES) paired to NO adapter here, and pairs, trusts and
 # connects it -- on that adapter only.  The pre-flight survey then sees the new
 # pairing, a supervisor starts its listener, and the server, finding the badge
 # unnamed, asks its wearer to name it (PI.md phase 3).  Power on, name, done.
@@ -848,7 +862,7 @@ def page_loop():
 
 CLAIM_SCAN_S  = 20    # one scan window on a free adapter
 CLAIM_GAP_S   = 30    # between windows: a free adapter is scanned ~40% of the time
-CLAIM_NAME    = "TNG COMBADGE"
+CLAIM_NAME    = "(?:" + "|".join(re.escape(n) for n in BADGE_NAMES) + ")"  # regex
 ONBOARDING_OFF_FILE = os.path.join(SCRIPT_DIR, "onboarding_disabled.flag")
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|[\x01\x02\r]")
 _MACPAT = r"((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})"
@@ -1259,8 +1273,8 @@ def main():
             if not adapters:
                 say_once("idle", "[transceiver] no Bluetooth adapter is available.")
             elif not paired:
-                say_once("idle", "[transceiver] no TNG COMBADGE is paired to any "
-                                 "adapter on this host.")
+                say_once("idle", "[transceiver] no combadge (" + ", ".join(BADGE_NAMES) +
+                                 ") is paired to any adapter on this host.")
             else:
                 unsay("idle")
 

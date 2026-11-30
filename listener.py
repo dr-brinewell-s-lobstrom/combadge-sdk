@@ -962,11 +962,17 @@ def ensure_hfp_profile():
 # Badge HID input device discovery
 # ---------------------------------------------------------------------------
 
+# Bluetooth device names that mark a combadge (case-insensitive substrings).
+# Keep identical to transceiver.py BADGE_NAMES: "TNG COMBADGE" is the TNG badge,
+# "SECTION31" the touch-capacitive Section 31 badge (added 2026-11-29).
+BADGE_NAMES = ("TNG COMBADGE", "SECTION31")
+
+
 def find_badge_input():
     """Scan /dev/input/eventX devices and return the path for the badge, or None.
 
     The combadge registers as a Bluetooth HID device.  We identify it by:
-      1. Device name containing "TNG COMBADGE" (matched case-insensitively).
+      1. Device name containing any of BADGE_NAMES (matched case-insensitively).
       2. Fallback: the device reports KEY_PAUSECD (keycode 201) or keycode 200
          in its EV_KEY capability set — the badge single-tap fires one of these
          depending on firmware version.
@@ -989,7 +995,7 @@ def find_badge_input():
             continue   # device vanished or we lack permission; skip it
         if BADGE_ADAPTER and (dev.phys or "").strip().lower() != BADGE_ADAPTER:
             continue   # another adapter's device -- possibly the other badge
-        if "TNG COMBADGE" in dev.name.upper():
+        if any(n in dev.name.upper() for n in BADGE_NAMES):
             return path
         # Fallback: identify by the key codes the badge emits on single-tap.
         caps = dev.capabilities(verbose=False)
